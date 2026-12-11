@@ -66,6 +66,7 @@ enum SettingsDestination {
       queryQuota: runtime.ledger.queryQuota,
       latestQuota: runtime.ledger.latestQuota,
       usageStatus: runtime.usageStatus,
+      setAutoClaim: runtime.setAutoClaim,
     ),
     backup => BackupPage(runtime: runtime, onChanged: appearance.reload),
     SettingsDestination.appearance => _AppearanceSettings(
