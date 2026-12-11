@@ -1,0 +1,71 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: "3.47.9"
+          cache: false
+
+      - name: Select the CocoaPods version recorded in the lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=1.16.2
+          gem install cocoapods --version "$version" --user-install --no-document
+          gem_pod="$(ruby -r rubygems -e 'print File.join(Gem.user_dir, "bin", "pod")')"
+          bin="$RUNNER_TEMP/xmgo-cocoapods"
+          mkdir "$bin"
+          printf '#!/bin/bash\nexec %q %q "$@"\n' "$gem_pod" "_${version}_" > "$bin/pod"
+          chmod +x "$bin/pod"
+          "$bin/pod" --version
+          printf '%s\n' "$bin" >> "$GITHUB_PATH"
+
+      - name: Build the unsigned device IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $(pod --version) == "1.16.2" ]]
+          bash tool/build_ipa.sh
+
+      - name: Publish IPA to the CI prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release delete ci-build --yes --cleanup-tag || true
+          gh release create ci-build \
+            dist/XMGO.ipa \
+            dist/XMGO.ipa.sha256 \
+            --title "CI Build" \
+            --notes "Unsigned arm64 device IPA built on $(date -u +%Y-%m-%dT%H:%M:%SZ). Sideload with your own signature." \
+            --prerelease
+
+      - name: Store the verified device IPA temporarily
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: XMGO-unsigned-ipa
+          path: |
+            dist/XMGO.ipa
+            dist/XMGO.ipa.sha256
+          if-no-files-found: error
+          retention-days: 7
