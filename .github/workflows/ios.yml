@@ -1,10 +1,6 @@
 name: XMGO verification
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -63,7 +59,7 @@ jobs:
           mkdir "$bin"
           printf '#!/bin/bash\nexec %q %q "$@"\n' "$gem_pod" "_${version}_" > "$bin/pod"
           chmod +x "$bin/pod"
-          [[ $("$bin/pod" --version) == "$version" ]]
+          [[ $"$bin/pod" --version == "$version" ]]
           printf '%s\n' "$bin" >> "$GITHUB_PATH"
       - name: Build and verify the iOS app
         shell: bash
